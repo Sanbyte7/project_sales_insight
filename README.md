@@ -8,27 +8,24 @@ Toko fiktif: **Kedai Rasa Kita** | Status: **Data Simulasi** (bukan transaksi us
 
 ---
 
-## Cara Menjalankan
+## Cara Menjalankan (Website Statis)
 
-### Prasyarat
-- Python 3.9+ (tidak membutuhkan library eksternal)
-- Browser modern (Chrome, Firefox, Edge)
+Aplikasi ini sekarang **100% static client-side** (HTML + CSS + JavaScript murni) dan **tidak lagi memerlukan `server.py`**. Seluruh parsing CSV, validasi data, perhitungan KPI, grafik, filter, pencarian, paginasi, ekspor file, dan asisten "Tanya Data" berbasis aturan berjalan langsung di browser.
 
-### Langkah
+### Opsi 1 — GitHub Pages
+1. Pastikan `index.html`, `app.js`, dan folder `data/` (termasuk `data/sales_insight_simulasi.csv` dan `data/sales_insight_simulasi.js`) ikut ter-deploy ke GitHub Pages.
+2. Buka: **https://sanbyte7.github.io/project_sales_insight/**
+3. Tidak diperlukan backend, server Python, maupun proses build.
 
-```bash
-# 1. Pastikan struktur folder seperti di bawah ini
-#    (file CSV sudah tersedia di data/)
+### Opsi 2 — Live Server / server statis lokal
+1. Jalankan ekstensi **Live Server** di VS Code pada `index.html`, atau server statis lain dari root folder proyek.
+2. Buka URL yang ditampilkan oleh Live Server.
 
-# 2. Jalankan server
-python server.py
+### Opsi 3 — Membuka `index.html` langsung
+- `index.html` juga dapat dibuka langsung dari file manager.
+- Jika browser memblokir `fetch` untuk file lokal (`file://`), tombol **Gunakan Data Contoh** otomatis memakai salinan data contoh tertanam di `data/sales_insight_simulasi.js`.
 
-# 3. Buka browser
-#    http://localhost:8000
-```
-
-Server berjalan di **http://localhost:8000**.  
-Tekan `Ctrl+C` untuk menghentikan server.
+> **Catatan:** `server.py` masih disimpan di folder proyek sebagai arsip/referensi logika lama dan **tidak dipakai** oleh aplikasi frontend.
 
 ---
 
@@ -36,11 +33,13 @@ Tekan `Ctrl+C` untuk menghentikan server.
 
 ```
 project_sales_insight/
-├── index.html                   # Seluruh UI, CSS inline, JS inline
-├── server.py                    # Backend: CSV, analisis, asisten berbasis aturan
+├── index.html                   # UI + CSS inline, memuat app.js
+├── app.js                       # Seluruh logika static client-side (CSV, analitik, asisten, ekspor)
+├── server.py                    # Arsip/referensi lama — tidak digunakan saat runtime
 ├── README.md                    # Dokumentasi ini
 └── data/
-    └── sales_insight_simulasi.csv   # Dataset simulasi
+    ├── sales_insight_simulasi.csv   # Dataset simulasi (sumber data contoh)
+    └── sales_insight_simulasi.js    # Fallback data contoh tertanam untuk mode file://
 ```
 
 ---
@@ -64,7 +63,7 @@ Pertanyaan pengguna (teks bebas)
     → Normalisasi huruf kecil dan spasi
     → Pengenalan periode (nama bulan + tahun, YYYY-MM, MM/YYYY)
     → Klasifikasi intent berdasarkan kata kunci
-    → Pemanggilan fungsi analisis di server (get_sales_summary, get_top_products, dll.)
+    → Pemanggilan fungsi analisis lokal di browser (get_sales_summary, get_top_products, dll.)
     → Pengisian template kalimat dengan angka dari dataset
     → Jawaban + dua saran pertanyaan lanjutan
 ```
@@ -140,58 +139,49 @@ Jika pertanyaan tidak cocok dengan jenis di atas, asisten menampilkan penjelasan
 
 ## Alur Aplikasi
 
-### Frontend (`index.html`)
+### Frontend Statis (`index.html` + `app.js`)
 ```
 Pengguna → Navigasi (Dashboard / Data / Tanya Data)
          → Filter (tanggal, kategori, kanal)
-         → API call ke server.py (fetch JSON)
+         → Fungsi JavaScript lokal di app.js (tanpa API/backend)
          → Render: kartu metrik, grafik SVG, tabel, chat asisten
 ```
 
-### Backend (`server.py`)
-```
-HTTPServer (localhost:8000)
-├── GET  /api/status              → status dataset
-├── GET  /api/load_default        → baca data/sales_insight_simulasi.csv
-├── POST /api/upload_csv          → validasi & simpan dataset baru
-├── GET  /api/summary             → get_sales_summary()
-├── GET  /api/top_products        → get_top_products()
-├── GET  /api/trend               → get_sales_trend()
-├── GET  /api/category_contribution → get_category_contribution()
-├── GET  /api/rows                → data terpaginasi + pencarian
-├── POST /api/compare             → compare_periods()
-├── POST /api/agent               → run_rule_agent() (berbasis aturan)
-├── GET  /api/export_csv          → unduh CSV terfilter
-└── GET  /api/export_summary      → unduh ringkasan TXT
-```
+### Sumber Data
+- **Gunakan Data Contoh / auto-load:** `fetch("./data/sales_insight_simulasi.csv")` — jalur relatif agar aman di sub-path GitHub Pages.
+- **Fallback:** `data/sales_insight_simulasi.js` berisi salinan data contoh tertanam, dipakai hanya jika `fetch` gagal (misalnya `index.html` dibuka via `file://`).
+- **Unggah CSV:** file dibaca langsung di browser menggunakan `FileReader`, mendukung pemisah koma/titik koma dan tanda kutip.
+- **Ekspor CSV / TXT:** dibuat langsung di browser menggunakan `Blob` dan diunduh sebagai file.
 
-### Fungsi Analisis
+### Fungsi Analisis di `app.js`
 | Fungsi | Deskripsi |
 |--------|-----------|
-| `get_sales_summary` | Ringkasan: total, transaksi, unit, rata-rata |
-| `get_top_products` | Produk terlaris (by unit atau penjualan) |
-| `get_sales_trend` | Tren harian atau bulanan |
-| `get_category_contribution` | Kontribusi tiap kategori |
-| `compare_periods` | Perbandingan dua rentang tanggal |
+| `getSalesSummary` | Ringkasan: total, transaksi, unit, rata-rata |
+| `getTopProducts` | Produk terlaris (by unit atau penjualan) |
+| `getSalesTrend` | Tren harian atau bulanan |
+| `getCategoryContribution` | Kontribusi tiap kategori |
+| `comparePeriods` | Perbandingan dua rentang tanggal |
+| `parseCsvBytes` / `processCsvBytes` | Parsing dan validasi CSV di browser |
+| `runRuleAgent` | Asisten "Tanya Data" berbasis aturan |
 
 ### Alur Asisten Berbasis Aturan
 ```
 Pertanyaan pengguna
-    → _classify_question()      — tentukan intent dari kata kunci
-    → _parse_month_year()       — ekstrak periode jika ada
-    → fungsi analisis           — hitung dari dataset aktif di memori
+    → classifyQuestion()        — tentukan intent dari kata kunci
+    → parseMonthYear()          — ekstrak periode jika ada
+    → fungsi analisis           — hitung dari dataset aktif di memori browser
     → template kalimat          — isi dengan angka hasil perhitungan
-    → _build_followup()         — buat dua saran pertanyaan lanjutan
-    → JSON response ke frontend
+    → buildFollowup()           — buat dua saran pertanyaan lanjutan
+    → tampilkan jawaban di chat
 ```
 
-> Semua angka dalam jawaban berasal dari fungsi analisis yang dijalankan server. Tidak ada angka yang di-hardcode atau dikarang.
+> Semua angka dalam jawaban berasal dari fungsi analisis yang dijalankan di browser. Tidak ada angka yang di-hardcode atau dikarang.
 
 ---
 
 ## Validasi CSV
 
-Server memeriksa:
+Aplikasi (`app.js`) memeriksa:
 - Kelengkapan 12 kolom wajib
 - Format tanggal `YYYY-MM-DD`
 - Nilai kosong pada setiap kolom
@@ -243,7 +233,7 @@ Angka kontrol digunakan untuk memverifikasi perhitungan, bukan ditanam sebagai j
 ## Keamanan & Batasan
 
 - Tidak ada API key atau kredensial eksternal yang digunakan.
-- CSV tidak meninggalkan server; hanya metadata dan hasil fungsi analisis yang dikirim ke frontend.
+- Seluruh file CSV diproses langsung di browser; tidak ada data yang dikirim ke backend/server.
 - `eval()` dan eksekusi kode bebas **tidak digunakan**.
 - Ukuran unggahan CSV dibatasi **5 MB**.
-- Server hanya mendengarkan `localhost`; tidak dapat diakses dari jaringan luar secara default.
+- Tidak ada backend Python yang perlu dijalankan; aplikasi dapat di-host sepenuhnya sebagai situs statis (GitHub Pages, Live Server, atau hosting statis lain).
